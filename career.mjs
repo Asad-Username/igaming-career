@@ -1,3 +1,5 @@
+import { extractCv, suggestCvFields } from './cv-import.mjs';
+
 const fields = ['fullName', 'role', 'contact', 'location', 'summary', 'experience', 'skills', 'education', 'sourceText'];
 const matchFields = ['role', 'location', 'summary', 'experience', 'skills', 'sourceText'];
 const supportedFiles = {
@@ -7,7 +9,7 @@ const supportedFiles = {
 };
 const el = (id) => document.getElementById(id);
 const stopWords = new Set('опыт работа работы лет года года обязанности резюме компания remote удаленно запрос хочу поиск условия специалист from with years work experience company will and the can skills'.split(' '));
-let client, user, config, catalog, suggestedDraft, authMode = 'login', busy = false, sessionVersion = 0;
+let client, user, config, catalog, suggestedDraft, importing = false, authMode = 'login', busy = false, sessionVersion = 0;
 const data = () => Object.fromEntries(fields.map((key) => [key, el(key).value.trim()]));
 
 function words(value) {
@@ -153,7 +155,7 @@ async function listFiles() {
     if (!/^resume\.(pdf|docx|txt)$/.test(file.name)) continue;
     const item = document.createElement('li');
     item.append(file.name);
-    for (const [title, action] of [['Скачать','download'], ['Удалить','delete'], ...(file.name.endsWith('.txt') ? [['Вставить в CV','import']] : [])]) {
+    for (const [title, action] of [['Скачать','download'], ['Удалить','delete'], ['Извлечь текст','import']]) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = title;
@@ -181,11 +183,7 @@ async function onFileAction(owner, name, action) {
   if (generation !== sessionVersion) return;
   if (error) throw new Error('Не удалось скачать файл.');
   if (action === 'import') {
-    const value = await file.text();
-    if (generation !== sessionVersion) return;
-    el('sourceText').value = value.slice(0, el('sourceText').maxLength);
-    el('sourceText').closest('details').open = true;
-    status('editor-status', value.length > 6000 ? 'Импортированы первые 6 000 символов.' : 'Текст добавлен для подбора и AI-помощи.');
+    await readCv(new File([file], name, {type:file.type}));
     return;
   }
   const url = URL.createObjectURL(file);
@@ -194,6 +192,51 @@ async function onFileAction(owner, name, action) {
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+async function readCv(file) {
+  if (!file || importing) return;
+  const source = el('sourceText');
+  if (source.value.trim() && !window.confirm('Заменить ранее извлечённый или вставленный текст?')) return;
+  const generation = sessionVersion;
+  importing = true;
+  el('cv-import-submit').disabled = true;
+  status('cv-import-status', 'Читаем файл…');
+  try {
+    const result = await extractCv(file, (message) => {
+      if (generation === sessionVersion) status('cv-import-status', message);
+    });
+    if (generation !== sessionVersion) return;
+    source.value = result.text;
+    source.closest('details').open = true;
+    el('cv-review').hidden = false;
+    el('cv-fill').hidden = false;
+    status('cv-import-status', result.limited
+      ? 'Импортирована начальная часть резюме. Проверь текст и добавь недостающие сведения.'
+      : 'Текст извлечён. Проверь его и заполни пустые поля конструктора или используй для подбора вакансий.');
+  } catch (error) {
+    if (generation !== sessionVersion) return;
+    const friendly = /[А-Яа-яЁё]/.test(error.message) ? error.message : 'Не удалось прочитать файл. Проверь формат и подключение к интернету.';
+    status('cv-import-status', friendly, true);
+  } finally {
+    importing = false;
+    el('cv-import-submit').disabled = false;
+  }
+}
+
+function fillFromCv() {
+  const suggested = suggestCvFields(el('sourceText').value);
+  let filled = 0;
+  for (const [key, value] of Object.entries(suggested)) {
+    const field = el(key);
+    if (field.value.trim()) continue;
+    field.value = value.slice(0, field.maxLength);
+    filled++;
+  }
+  renderResume();
+  status('cv-import-status', filled
+    ? 'Пустые поля заполнены из файла. Проверь имена, даты и данные после распознавания.'
+    : 'Новых полей для заполнения не найдено. Открой извлечённый текст, чтобы перенести нужные сведения вручную.');
 }
 
 async function upload(event) {
@@ -309,6 +352,10 @@ function presentSession(next) {
   sessionVersion++;
   if (user) {
     el('editor').reset();
+    el('cv-import').reset();
+    el('cv-review').hidden = true;
+    el('cv-fill').hidden = true;
+    status('cv-import-status', '');
     el('uploads').reset();
     el('consent').checked = false;
     el('ai-suggestion').hidden = true;
@@ -330,6 +377,11 @@ function reportAccountError(error) { status('account-status', error.message, tru
 async function start() {
   renderResume();
   el('editor').addEventListener('input', renderResume);
+  el('cv-import').addEventListener('submit', (event) => {
+    event.preventDefault();
+    readCv(el('cv-import-file').files[0]);
+  });
+  el('cv-fill').addEventListener('click', fillFromCv);
   el('editor').addEventListener('submit', (event) => event.preventDefault());
   el('print').addEventListener('click', () => window.print());
   el('match').addEventListener('click', () => matchLocally().catch((e) => status('match-status', e.message, true)));
