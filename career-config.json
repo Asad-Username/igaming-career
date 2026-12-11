@@ -1,5 +1,6 @@
 {
-  "supabaseUrl": "",
-  "supabasePublishableKey": "",
+  "supabaseUrl": "https://bwnsrztejfsugheuimqe.supabase.co",
+  "supabasePublishableKey": "sb_publishable_-EG9GxOk6qiGlV1CXeZezg_N9boy7t3",
+  "emailDelivery": false,
   "aiEnabled": false
 }
