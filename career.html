@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Резюме и подбор вакансий — iGaming Career</title>
+  <style>
+    :root{color-scheme:dark;--bg:#10151c;--surface:#1a222d;--border:#334253;--text:#ecf2f8;--muted:#abb8c7;--accent:#6de3c2;--input:#111922}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.5 system-ui,sans-serif}
+    [hidden]{display:none!important}a{color:var(--accent)}header{border-bottom:1px solid var(--border);background:#151c25}
+    .top,main{max-width:1120px;margin:auto;padding:1.25rem 1.5rem}.top,.bar,.actions{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}.top,.bar{justify-content:space-between}
+    .brand{font-size:1.375rem;font-weight:850;text-decoration:none;color:var(--text)}.brand span{color:var(--accent)}
+    .top nav{display:flex;gap:1rem;align-items:center}.top nav a{font-size:.95rem}
+    h1,h2,h3,p{margin-top:0}h1{font-size:clamp(2rem,5vw,3rem);margin-bottom:.35rem;line-height:1.12;letter-spacing:-.035em}
+    h2{font-size:1.3rem;margin-bottom:.55rem}h3{font-size:1.05rem;margin-bottom:.35rem}
+    main>p,.muted{color:var(--muted)}.intro{margin:1rem 0 1.5rem}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.86fr);gap:1rem;align-items:start}
+    .panel{background:var(--surface);border:1px solid var(--border);border-radius:.875rem;padding:1.15rem;margin-bottom:1rem}
+    label{display:block;font-size:.95rem;font-weight:650;margin:.8rem 0 .3rem}input,textarea{width:100%;background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:.5rem;padding:.6rem .7rem;font:inherit}textarea{min-height:5rem;resize:vertical}
+    input[type=checkbox]{width:auto;margin:0 .25rem 0 0;accent-color:var(--accent)}
+    .pair{display:grid;grid-template-columns:1fr 1fr;gap:.65rem}.actions{margin-top:.85rem}
+    button,.button{display:inline-block;max-width:100%;border:1px solid var(--border);background:var(--input);color:var(--text);border-radius:.55rem;padding:.55rem .8rem;font:650 .94rem/1.4 system-ui,sans-serif;cursor:pointer;text-decoration:none}
+    .primary{background:var(--accent);color:#102420;border-color:transparent}button:disabled{opacity:.55;cursor:default}
+    :focus-visible{outline:2px solid var(--accent);outline-offset:3px}details summary{cursor:pointer;color:var(--accent);font-weight:650}
+    .status{min-height:1.4rem;margin:.55rem 0 0;color:var(--muted)}.status[data-error=true]{color:#ffb7b0}
+    .document{background:#fff;color:#18262d;border-radius:.5rem;padding:1.4rem;overflow-wrap:anywhere}.document h2{font-size:1.6rem}.document p{white-space:pre-wrap;margin-bottom:.75rem}.document section{margin-top:1rem}.document h3{border-bottom:1px solid #c4ced1}
+    #files,#matches{list-style:none;margin:0;padding:0}#files li,#matches li{padding:.65rem 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}#files button{margin-left:.4rem}#matches p{margin:0;color:var(--muted)}#ai-output{white-space:pre-wrap;overflow-wrap:anywhere}
+    @media(max-width:760px){.layout,.pair{grid-template-columns:1fr}.top,main{padding-inline:1rem}}
+    @media print{html,body{background:white;color:black}body>header,.intro,main>section,.layout>article,#preview>.bar,#assistant{display:none!important}main,.layout,#preview,.document{display:block;padding:0;margin:0;background:white;color:black;border:0}main{max-width:none}.document section{break-inside:avoid}}
+  </style>
+  <script type="module" src="./career.mjs?v=1"></script>
+</head>
+<body>
+<header><div class="top"><a class="brand" href="./">iGaming<span>Career</span></a><nav aria-label="Навигация"><a href="./">Вакансии</a><a href="#account">Личный кабинет</a></nav></div></header>
+<main>
+  <div class="intro"><h1>Резюме и подбор вакансий</h1><p class="muted">Соберите CV, сохраните его в личном кабинете или найдите подходящие вакансии из каталога.</p></div>
+  <section class="panel" id="account" aria-labelledby="account-heading">
+    <div class="bar"><h2 id="account-heading">Личный кабинет</h2><button id="signout" type="button" hidden>Выйти</button></div>
+    <p id="connection" class="muted">Проверяем подключение личного кабинета…</p>
+    <form id="auth" hidden>
+      <div class="pair"><div><label for="email">Email</label><input id="email" type="email" autocomplete="email" required maxlength="254"></div>
+      <div><label for="password">Пароль</label><input id="password" type="password" autocomplete="current-password" required maxlength="128"></div></div>
+      <div class="actions"><button class="primary" value="login">Войти</button><button type="button" id="auth-switch">Создать аккаунт</button><button type="button" id="reset-password">Сбросить пароль</button></div>
+    </form>
+    <form id="uploads" hidden>
+      <label for="cv-file">Загрузить CV</label>
+      <input id="cv-file" type="file" accept=".pdf,.docx,.txt" required>
+      <p class="muted">PDF, DOCX или TXT до 5 МБ. Файлы доступны в вашем кабинете.</p>
+      <button>Загрузить</button><ul id="files" aria-label="Загруженные резюме"></ul>
+    </form>
+    <p id="account-status" class="status" role="status" aria-live="polite"></p>
+  </section>
+  <div class="layout">
+    <article class="panel" aria-labelledby="editor-heading">
+      <h2 id="editor-heading">Конструктор CV</h2>
+      <form id="editor">
+        <div class="pair"><div><label for="fullName">Имя</label><input id="fullName" autocomplete="name" maxlength="120"></div>
+        <div><label for="role">Желаемая должность</label><input id="role" placeholder="Например, Customer Support" maxlength="150"></div></div>
+        <div class="pair"><div><label for="contact">Контакты для CV</label><input id="contact" maxlength="180"></div>
+        <div><label for="location">Локация и формат работы</label><input id="location" placeholder="Например, Ташкент, удалённо" maxlength="150"></div></div>
+        <label for="summary">О себе</label><textarea id="summary" maxlength="1500"></textarea>
+        <label for="experience">Опыт работы</label><textarea id="experience" maxlength="4500" placeholder="Компания, должность, даты и результаты"></textarea>
+        <label for="skills">Навыки и языки</label><textarea id="skills" maxlength="1500" placeholder="Например, Zendesk, KYC, английский B2"></textarea>
+        <label for="education">Образование</label><textarea id="education" maxlength="1200"></textarea>
+        <details><summary>Вставить текст готового CV</summary>
+          <label for="sourceText">Текст из файла или другого редактора</label><textarea id="sourceText" maxlength="6000"></textarea>
+          <p class="muted">Этот текст используется для подбора и AI-помощи. В печатное резюме попадают поля конструктора.</p>
+        </details>
+        <div class="actions"><button class="primary" id="match" type="button">Подобрать вакансии</button><button id="save" type="button" disabled>Сохранить в кабинете</button><button id="load" type="button" disabled>Загрузить черновик</button></div>
+        <p id="editor-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </article>
+    <div>
+      <section class="panel" id="preview" aria-labelledby="preview-heading">
+        <div class="bar"><h2 id="preview-heading">Предпросмотр</h2><button id="print" type="button">Печать / PDF</button></div>
+        <div class="document" id="resume"></div>
+      </section>
+      <section class="panel" id="assistant" aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">AI-помощник и вакансии</h2>
+        <p class="muted">Можно искать по навыкам без аккаунта. AI доступен после входа и подключения модели.</p>
+        <label><input id="consent" type="checkbox"> Разрешаю отправить введённый текст резюме в TokenRouter для обработки DeepSeek.</label>
+        <p id="ai-disclosure" class="muted">Имя и контакты из отдельных полей и загруженные файлы не отправляются. Удали личные данные из свободного текста перед отправкой.</p>
+        <div class="actions"><button id="improve" type="button" disabled>Составить или улучшить CV с AI</button><button id="ai-match" type="button" disabled>Подобрать с AI</button></div>
+        <p id="match-status" class="status" role="status" aria-live="polite"></p>
+        <div id="ai-suggestion" hidden><h3>Предложения AI</h3><p id="ai-output"></p><div class="actions"><button id="ai-apply" type="button" hidden>Применить к черновику</button><button id="ai-copy" type="button">Скопировать текст</button></div></div>
+        <ul id="matches" aria-label="Подходящие вакансии"></ul>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>
