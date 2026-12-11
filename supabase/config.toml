@@ -1,0 +1,4 @@
+project_id = "igaming-career"
+
+[functions.career-ai]
+verify_jwt = false
