@@ -1,3 +1,5 @@
+import { loadVacancies } from './vacancy-data.mjs';
+
 const $ = (id) => document.getElementById(id);
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -80,7 +82,9 @@ function openJob(id) {
   if (!job) return;
   previousFocus = document.activeElement;
   const source = safeLink(job.link);
+  const application = safeLink(job.applyUrl);
   const contact = /^[a-z\d_]{4,32}$/i.test(job.contact ?? '') ? job.contact : '';
+  const email = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(job.contactEmail ?? '') ? job.contactEmail : '';
   const blocks = job.postingDetails ?? [];
   const requirements = job.experience && !placeholder.test(job.experience) ? job.experience : '';
   const detailSections = blocks.map(({title,text}) => `<section><h3>${esc(title)}</h3><p>${esc(text)}</p></section>`).join('');
@@ -92,7 +96,7 @@ function openJob(id) {
     ${requirements ? `<section><h3>Требования</h3><p>${esc(requirements)}</p></section>` : ''}
     ${detailSections}
     <section><h3>Отклик</h3>
-      ${contact ? `<a class="button primary" href="https://t.me/${esc(contact)}" target="_blank" rel="noopener noreferrer">@${esc(contact)}</a>` : '<p class="muted">Отдельный контакт к объявлению не добавлен.</p>'}
+      ${email ? `<a class="button primary" href="mailto:${esc(email)}">${esc(email)}</a>` : application ? `<a class="button primary" href="${esc(application)}" target="_blank" rel="noopener noreferrer">Откликнуться на сайте компании</a>` : contact ? `<a class="button primary" href="https://t.me/${esc(contact)}" target="_blank" rel="noopener noreferrer">@${esc(contact)}</a>` : '<p class="muted">Отдельный контакт к объявлению не добавлен.</p>'}
       ${source ? `<p><a href="${esc(source)}" target="_blank" rel="noopener noreferrer">Источник · ${esc(job.source)}</a></p>` : ''}
     </section>
     <details class="reviewbox"><summary>${job.reviewType === 'rule' ? 'Проверка полноты' : 'AI Review'} · ${esc(job.score)}/100</summary><p>${esc(job.review)}</p></details>`;
@@ -160,9 +164,7 @@ $('more').onclick = () => {
 };
 
 try {
-  const response = await fetch('./jobs.json', {cache:'no-cache'});
-  if (!response.ok) throw new Error('Catalog unavailable');
-  jobs = await response.json();
+  jobs = await loadVacancies();
   categories = [...new Set(jobs.map((job) => job.category))].filter(Boolean).sort();
   for (const job of jobs) categoryCounts.set(job.category, (categoryCounts.get(job.category) ?? 0) + 1);
   $('hero-count').textContent = `${jobs.length.toLocaleString('ru')} вакансий из отраслевых Telegram-каналов`;
