@@ -1,4 +1,5 @@
 import { extractCv, suggestCvFields } from './cv-import.mjs';
+import { loadVacancies } from './vacancy-data.mjs';
 
 const fields = ['fullName', 'role', 'contact', 'location', 'summary', 'experience', 'skills', 'education', 'sourceText'];
 const socialProviders = {'login-google':'google', 'login-linkedin':'linkedin_oidc'};
@@ -39,7 +40,8 @@ export function rankJobs(profile, jobs) {
   return jobs.flatMap((job) => {
     if (!job.id || !job.title) return [];
     const primary = words([job.title, job.category].filter(Boolean).join(' '));
-    const secondary = words([job.experience, job.description].filter(Boolean).join(' '));
+    const secondary = words([job.experience, job.description,
+      ...(job.postingDetails ?? []).map(({text}) => text)].filter(Boolean).join(' '));
     const scoring = Array.from(new Set([...main, ...other])).flatMap((word) => {
       const weight = main.has(word) ? 3 : 1;
       if (primary.has(word)) return [{word, score: weight * 3}];
@@ -95,12 +97,7 @@ function setAuthMode(next) {
 }
 
 async function getCatalog() {
-  catalog ??= fetch('./jobs.json', {cache:'no-cache'}).then(async (response) => {
-    if (!response.ok) throw new Error('Не удалось загрузить вакансии.');
-    const jobs = await response.json();
-    if (!Array.isArray(jobs)) throw new Error('Каталог недоступен.');
-    return jobs;
-  }).catch((error) => {
+  catalog ??= loadVacancies().catch((error) => {
     catalog = undefined;
     throw error;
   });
