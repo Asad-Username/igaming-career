@@ -1,6 +1,10 @@
 import { extractCv, suggestCvFields } from './cv-import.mjs';
 
 const fields = ['fullName', 'role', 'contact', 'location', 'summary', 'experience', 'skills', 'education', 'sourceText'];
+const socialProviders = {'login-google':'google', 'login-linkedin':'linkedin_oidc'};
+let enabledProviders = {};
+let socialSignInPending = false;
+
 const matchFields = ['role', 'location', 'summary', 'experience', 'skills', 'sourceText'];
 const supportedFiles = {
   pdf: 'application/pdf',
@@ -129,7 +133,18 @@ function updateAvailability() {
   if (!client) return;
   const accountReady = Boolean(user && authMode !== 'recovery');
   const aiReady = Boolean(accountReady && config?.aiEnabled && el('consent').checked && !busy);
-  el('auth').hidden = !client || (accountReady && authMode !== 'recovery');
+  el('auth').hidden = accountReady;
+  el('social-auth').hidden = accountReady || authMode === 'recovery';
+  for (const [id, provider] of Object.entries(socialProviders)) {
+    el(id).disabled = socialSignInPending || enabledProviders[provider] !== true;
+  }
+  el('auth-switch').disabled = config.emailDelivery !== true;
+  el('reset-password').disabled = config.emailDelivery !== true;
+  const pending = [];
+  if (config.emailDelivery !== true) pending.push('Регистрация и сброс пароля ждут настройки почты.');
+  if (enabledProviders.google !== true) pending.push('Вход через Google пока недоступен.');
+  if (enabledProviders.linkedin_oidc !== true) pending.push('Вход через LinkedIn пока недоступен.');
+  el('auth-method-status').textContent = pending.join(' ');
   el('uploads').hidden = !accountReady;
   el('signout').hidden = !user;
   for (const id of ['save','load']) el(id).disabled = !accountReady;
@@ -347,6 +362,36 @@ function callbackUrl() {
   return new URL('./career.html', location.href).href;
 }
 
+async function loadSocialProviders() {
+  try {
+    const response = await fetch(config.supabaseUrl + '/auth/v1/settings', {
+      headers:{apikey:config.supabasePublishableKey},
+      signal:AbortSignal.timeout(6000),
+      cache:'no-store'
+    });
+    if (!response.ok) return;
+    enabledProviders = (await response.json()).external ?? {};
+    updateAvailability();
+  } catch {
+    // The password form stays usable when provider discovery is unavailable.
+  }
+}
+
+async function signInWithProvider(provider) {
+  if (socialSignInPending || enabledProviders[provider] !== true) return;
+  socialSignInPending = true;
+  updateAvailability();
+  status('account-status', 'Переходим к провайдеру входа…');
+  try {
+    const {error} = await client.auth.signInWithOAuth({provider,options:{redirectTo:callbackUrl()}});
+    if (error) throw error;
+  } catch {
+    status('account-status', 'Не удалось открыть провайдера входа. Попробуй ещё раз.', true);
+    socialSignInPending = false;
+    updateAvailability();
+  }
+}
+
 function presentSession(next) {
   if (user?.id === next?.id) return;
   sessionVersion++;
@@ -407,9 +452,16 @@ async function start() {
   }
   const {createClient} = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/+esm');
   const recoveryCallback = new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery';
-  client = createClient(config.supabaseUrl, config.supabasePublishableKey, {auth:{flowType:'implicit'}});
+  client = createClient(config.supabaseUrl, config.supabasePublishableKey, {auth:{flowType:'pkce'}});
   setAuthMode(recoveryCallback ? 'recovery' : 'login');
   updateAvailability();
+  for (const [id,provider] of Object.entries(socialProviders)) {
+    el(id).onclick = () => signInWithProvider(provider);
+  }
+  loadSocialProviders();
+  if (new URLSearchParams(location.search).has('error') || new URLSearchParams(location.hash.slice(1)).has('error')) {
+    status('account-status', 'Вход по ссылке не завершился. Открой кабинет в том же браузере и попробуй снова.', true);
+  }
   client.auth.onAuthStateChange((event, session) => {
     if (event === 'PASSWORD_RECOVERY') setAuthMode('recovery');
     setTimeout(() => { presentSession(session?.user); updateAvailability(); }, 0);
@@ -424,6 +476,7 @@ async function start() {
     const email = el('email').value.trim();
     const password = el('password').value;
     const mode = authMode;
+    if (mode === 'signup' && config.emailDelivery !== true) return;
     const button = el('auth').querySelector('button');
     button.disabled = true;
     try {
@@ -443,7 +496,7 @@ async function start() {
     finally { button.disabled = false; }
   };
   el('reset-password').onclick = async () => {
-    if (!el('email').reportValidity()) return;
+    if (config.emailDelivery !== true || !el('email').reportValidity()) return;
     const {error} = await client.auth.resetPasswordForEmail(el('email').value.trim(), {redirectTo:callbackUrl()});
     if (error) return status('account-status', 'Не удалось отправить запрос. Попробуй позже.', true);
     status('account-status', 'Если адрес зарегистрирован, на него придёт ссылка для сброса пароля.');

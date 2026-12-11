@@ -28,7 +28,7 @@
     @media(max-width:760px){.layout,.pair{grid-template-columns:1fr}.top,main{padding-inline:1rem}}
     @media print{html,body{background:white;color:black}body>header,.intro,main>section,.layout>article,#preview>.bar,#assistant{display:none!important}main,.layout,#preview,.document{display:block;padding:0;margin:0;background:white;color:black;border:0}main{max-width:none}.document section{break-inside:avoid}}
   </style>
-  <script type="module" src="./career.mjs?v=2"></script>
+  <script type="module" src="./career.mjs?v=3"></script>
 </head>
 <body>
 <header><div class="top"><a class="brand" href="./">iGaming<span>Career</span></a><nav aria-label="Навигация"><a href="./">Вакансии</a><a href="#account">Личный кабинет</a></nav></div></header>
@@ -52,6 +52,13 @@
       <div><label for="password">Пароль</label><input id="password" type="password" autocomplete="current-password" required maxlength="128"></div></div>
       <div class="actions"><button class="primary" value="login">Войти</button><button type="button" id="auth-switch">Создать аккаунт</button><button type="button" id="reset-password">Сбросить пароль</button></div>
     </form>
+    <div id="social-auth" hidden>
+      <div class="actions">
+        <button id="login-google" type="button" disabled>Продолжить с Google</button>
+        <button id="login-linkedin" type="button" disabled>Продолжить с LinkedIn</button>
+      </div>
+      <p id="auth-method-status" class="muted status"></p>
+    </div>
     <form id="uploads" hidden>
       <label for="cv-file">Загрузить CV</label>
       <input id="cv-file" type="file" accept=".pdf,.docx,.txt" required>
