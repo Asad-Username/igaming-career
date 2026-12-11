@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Вход и регистрация — iGaming Career</title>
+  <link rel="stylesheet" href="./site.css?v=1">
+  <script type="module" src="./career.mjs?v=4"></script>
+</head>
+<body data-page="login">
+<header class="site-head"><div class="top wrap">
+  <a class="brand" href="./"><span class="brand-mark">iC</span>iGaming Career</a>
+  <nav class="nav" aria-label="Навигация">
+    <a class="button plain" href="./">Вакансии</a>
+    <a class="button plain" href="./career.html" >Моё резюме</a>
+    <a class="button primary" href="./login.html" aria-current="page">Личный кабинет</a>
+  </nav>
+</div></header>
+<main class="wrap auth-layout">
+  <section class="auth-hero" aria-labelledby="welcome-title">
+    <h1 id="welcome-title">Личный кабинет</h1>
+    <p>Сохраняй черновики и возвращайся к резюме с другого устройства.</p>
+  </section>
+  <section class="panel auth-panel" aria-labelledby="account-heading">
+    <div class="bar"><h2 id="account-heading">Вход и регистрация</h2><button id="signout" type="button" hidden>Выйти</button></div>
+    <p id="connection" class="muted">Проверяем подключение кабинета…</p>
+    <form id="auth" hidden>
+      <div><div><label for="email">Email</label><input id="email" type="email" autocomplete="email" required maxlength="254"></div>
+      <div><label for="password">Пароль</label><input id="password" type="password" autocomplete="current-password" required maxlength="128"></div></div>
+      <button class="primary auth-submit" value="login">Войти</button><div class="actions"><button type="button" id="auth-switch">Создать аккаунт</button><button type="button" id="reset-password">Сбросить пароль</button></div>
+    </form>
+    <div id="social-auth" hidden>
+      <div class="actions">
+        <button id="login-google" type="button" disabled>Продолжить с Google</button>
+        <button id="login-linkedin" type="button" disabled>Продолжить с LinkedIn</button>
+      </div>
+      <p id="auth-method-status" class="muted status"></p>
+    </div>
+    <a class="button primary" id="account-resume" href="./career.html" hidden>Открыть резюме</a>
+    <p id="account-status" class="status" role="status" aria-live="polite"></p>
+  </section>
+</main>
+<footer><div class="wrap">iGaming Career · Независимый каталог вакансий</div></footer>
+</body>
+</html>

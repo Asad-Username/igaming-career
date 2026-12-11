@@ -1,4 +1,5 @@
 import { extractCv, suggestCvFields } from './cv-import.mjs';
+import { loadVacancies } from './vacancy-data.mjs';
 
 const fields = ['fullName', 'role', 'contact', 'location', 'summary', 'experience', 'skills', 'education', 'sourceText'];
 const socialProviders = {'login-google':'google', 'login-linkedin':'linkedin_oidc'};
@@ -12,6 +13,7 @@ const supportedFiles = {
   txt: 'text/plain'
 };
 const el = (id) => document.getElementById(id);
+const editorPage = () => document.body.dataset.page === 'cv';
 const stopWords = new Set('опыт работа работы лет года года обязанности резюме компания remote удаленно запрос хочу поиск условия специалист from with years work experience company will and the can skills'.split(' '));
 let client, user, config, catalog, suggestedDraft, importing = false, authMode = 'login', busy = false, sessionVersion = 0;
 const data = () => Object.fromEntries(fields.map((key) => [key, el(key).value.trim()]));
@@ -38,7 +40,8 @@ export function rankJobs(profile, jobs) {
   return jobs.flatMap((job) => {
     if (!job.id || !job.title) return [];
     const primary = words([job.title, job.category].filter(Boolean).join(' '));
-    const secondary = words([job.experience, job.description].filter(Boolean).join(' '));
+    const secondary = words([job.experience, job.description,
+      ...(job.postingDetails ?? []).map(({text}) => text)].filter(Boolean).join(' '));
     const scoring = Array.from(new Set([...main, ...other])).flatMap((word) => {
       const weight = main.has(word) ? 3 : 1;
       if (primary.has(word)) return [{word, score: weight * 3}];
@@ -94,12 +97,7 @@ function setAuthMode(next) {
 }
 
 async function getCatalog() {
-  catalog ??= fetch('./jobs.json', {cache:'no-cache'}).then(async (response) => {
-    if (!response.ok) throw new Error('Не удалось загрузить вакансии.');
-    const jobs = await response.json();
-    if (!Array.isArray(jobs)) throw new Error('Каталог недоступен.');
-    return jobs;
-  }).catch((error) => {
+  catalog ??= loadVacancies().catch((error) => {
     catalog = undefined;
     throw error;
   });
@@ -132,9 +130,19 @@ async function matchLocally() {
 function updateAvailability() {
   if (!client) return;
   const accountReady = Boolean(user && authMode !== 'recovery');
-  const aiReady = Boolean(accountReady && config?.aiEnabled && el('consent').checked && !busy);
+  if (editorPage()) {
+    const aiReady = Boolean(accountReady && config.aiEnabled && el('consent').checked && !busy);
+    el('uploads').hidden = !accountReady;
+    el('cv-login').hidden = accountReady;
+    for (const id of ['save','load']) el(id).disabled = !accountReady;
+    for (const id of ['improve','ai-match']) el(id).disabled = !aiReady;
+    el('connection').textContent = accountReady ? user.email : 'Войди, чтобы сохранить черновик и файлы в кабинете.';
+    return;
+  }
   el('auth').hidden = accountReady;
   el('social-auth').hidden = accountReady || authMode === 'recovery';
+  el('account-resume').hidden = !accountReady;
+  el('signout').hidden = !user;
   for (const [id, provider] of Object.entries(socialProviders)) {
     el(id).disabled = socialSignInPending || enabledProviders[provider] !== true;
   }
@@ -145,14 +153,10 @@ function updateAvailability() {
   if (enabledProviders.google !== true) pending.push('Вход через Google пока недоступен.');
   if (enabledProviders.linkedin_oidc !== true) pending.push('Вход через LinkedIn пока недоступен.');
   el('auth-method-status').textContent = pending.join(' ');
-  el('uploads').hidden = !accountReady;
-  el('signout').hidden = !user;
-  for (const id of ['save','load']) el(id).disabled = !accountReady;
-  for (const id of ['improve','ai-match']) el(id).disabled = !aiReady;
   el('connection').textContent = accountReady ? user.email : ({
     recovery:'Введи новый пароль для аккаунта.',
     signup:'Зарегистрируйся с помощью email.',
-    login:'Войди, чтобы сохранять резюме и пользоваться AI.'
+    login:'Войди, чтобы сохранять черновики и файлы.'
   }[authMode]);
 }
 
@@ -395,7 +399,7 @@ async function signInWithProvider(provider) {
 function presentSession(next) {
   if (user?.id === next?.id) return;
   sessionVersion++;
-  if (user) {
+  if (user && editorPage()) {
     el('editor').reset();
     el('cv-import').reset();
     el('cv-review').hidden = true;
@@ -412,19 +416,37 @@ function presentSession(next) {
     status('match-status', '');
   }
   user = next;
-  el('files').replaceChildren();
   updateAvailability();
-  if (user && authMode !== 'recovery') listFiles().catch(reportAccountError);
+  if (editorPage()) {
+    el('files').replaceChildren();
+    if (user && authMode !== 'recovery') listFiles().catch(reportAccountError);
+  }
 }
 
 function reportAccountError(error) { status('account-status', error.message, true); }
 
-async function start() {
+function initEditor() {
   renderResume();
   el('editor').addEventListener('input', renderResume);
   el('cv-import').addEventListener('submit', (event) => {
     event.preventDefault();
     readCv(el('cv-import-file').files[0]);
+  });
+  const dropzone = el('cv-drop');
+  dropzone.addEventListener('dragover', (event) => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    dropzone.classList.add('is-dragover');
+  });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('is-dragover'));
+  dropzone.addEventListener('drop', (event) => {
+    event.preventDefault();
+    dropzone.classList.remove('is-dragover');
+    if (event.dataTransfer.files.length !== 1) {
+      status('cv-import-status', 'Для импорта выбери один файл.', true);
+      return;
+    }
+    readCv(event.dataTransfer.files[0]);
   });
   el('cv-fill').addEventListener('click', fillFromCv);
   el('editor').addEventListener('submit', (event) => event.preventDefault());
@@ -444,6 +466,17 @@ async function start() {
   el('ai-copy').addEventListener('click', () => navigator.clipboard.writeText(el('ai-output').textContent)
     .then(() => status('match-status', 'Текст скопирован.')).catch(() => status('match-status', 'Выдели текст и скопируй вручную.', true)));
   el('uploads').addEventListener('submit', (event) => upload(event).catch(reportAccountError));
+}
+
+async function start() {
+  const query = new URLSearchParams(location.search);
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  // Supabase already allow-lists the original CV URL. Pass its auth response to the sign-in page on the same origin.
+  if (editorPage() && (query.has('code') || query.has('error') || fragment.has('access_token') || fragment.has('type') || fragment.has('error') || location.hash === '#account')) {
+    location.replace('./login.html' + (location.hash === '#account' ? '' : location.search + location.hash));
+    return;
+  }
+  if (editorPage()) initEditor();
   config = await fetch('./career-config.json', {cache:'no-cache'}).then((r) => r.ok ? r.json() : null).catch(() => null);
   if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(config?.supabaseUrl ?? '') ||
       !/^sb_publishable_[A-Za-z0-9_-]+$/.test(config?.supabasePublishableKey ?? '')) {
@@ -453,8 +486,13 @@ async function start() {
   const {createClient} = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/+esm');
   const recoveryCallback = new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery';
   client = createClient(config.supabaseUrl, config.supabasePublishableKey, {auth:{flowType:'pkce'}});
-  setAuthMode(recoveryCallback ? 'recovery' : 'login');
+  if (!editorPage()) setAuthMode(recoveryCallback ? 'recovery' : 'login');
   updateAvailability();
+  client.auth.onAuthStateChange((event, session) => {
+    if (!editorPage() && event === 'PASSWORD_RECOVERY') setAuthMode('recovery');
+    setTimeout(() => { presentSession(session?.user); updateAvailability(); }, 0);
+  });
+  if (editorPage()) return;
   for (const [id,provider] of Object.entries(socialProviders)) {
     el(id).onclick = () => signInWithProvider(provider);
   }
@@ -462,10 +500,7 @@ async function start() {
   if (new URLSearchParams(location.search).has('error') || new URLSearchParams(location.hash.slice(1)).has('error')) {
     status('account-status', 'Вход по ссылке не завершился. Открой кабинет в том же браузере и попробуй снова.', true);
   }
-  client.auth.onAuthStateChange((event, session) => {
-    if (event === 'PASSWORD_RECOVERY') setAuthMode('recovery');
-    setTimeout(() => { presentSession(session?.user); updateAvailability(); }, 0);
-  });
+
   el('auth-switch').onclick = () => {
     setAuthMode(authMode === 'signup' ? 'login' : 'signup');
     updateAvailability();
@@ -489,7 +524,6 @@ async function start() {
       if (mode === 'recovery') {
         setAuthMode('login');
         updateAvailability();
-        await listFiles();
         status('account-status', 'Пароль обновлён.');
       }
     } catch (error) { reportAccountError(error); }
