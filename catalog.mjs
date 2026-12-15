@@ -29,6 +29,10 @@ function showDate(date) {
   return Number.isFinite(day) ? dateFormat.format(day) : '';
 }
 
+function salaryLabel(job) {
+  return job.salary === 'Не указана' ? 'Зарплата не указана' : job.salary;
+}
+
 function card(job) {
   const saved = favorites.has(job.id);
   const chips = [job.location,job.level,job.category].filter((value) => value && !/^не указан/i.test(value));
@@ -37,13 +41,35 @@ function card(job) {
     <div class="cardtop"><span class="avatar" aria-hidden="true">${esc(job.company?.[0] ?? 'i')}</span>
       <span class="company">${esc(job.company)}</span><time class="date" datetime="${esc(job.date)}">${esc(showDate(job.date))}</time></div>
     <div><h3><button type="button" class="job-title" data-open="${esc(job.id)}">${esc(job.title)}</button></h3>
-      <div class="salary">${esc(job.salary)}</div></div>
+      <div class="salary">${esc(salaryLabel(job))}</div></div>
     <div class="chips">${chips.map((chip) => `<span class="chip">${esc(chip)}</span>`).join('')}</div>
     <p>${esc(summary.slice(0,260))}${summary.length > 260 ? '…' : ''}</p>
     <div class="actions"><button type="button" data-open="${esc(job.id)}">Открыть вакансию</button>
       <button type="button" class="save" data-save="${esc(job.id)}" aria-label="${saved ? 'Убрать из избранного' : 'В избранное'}" aria-pressed="${saved}">${saved ? '♥' : '♡'}</button></div>
   </article>`;
 }
+
+const mobileLayout = matchMedia('(max-width: 800px)');
+const toggle = $('filter-toggle');
+function setFiltersOpen(open) {
+  toggle.setAttribute('aria-expanded', String(open));
+  $('filters').classList.toggle('expanded', open);
+}
+toggle.onclick = () => setFiltersOpen(toggle.getAttribute('aria-expanded') !== 'true');
+$('apply-filters').onclick = () => {
+  setFiltersOpen(false);
+  toggle.focus({preventScroll:true});
+  toggle.scrollIntoView({block:'start'});
+};
+$('mobile-category').onchange = (event) => {
+  category = event.target.value;
+  resetPage();
+};
+function updateCount() {
+  $('hero-count').textContent = jobs.length.toLocaleString('ru') +
+    (mobileLayout.matches ? ' вакансий' : ' вакансий из отраслевых Telegram-каналов');
+}
+mobileLayout.addEventListener('change', updateCount);
 
 function render() {
   const search = $('q').value.trim().toLowerCase();
@@ -58,6 +84,10 @@ function render() {
       ...(job.postingDetails ?? []).map(({text})=>text)].join(' ').toLowerCase().includes(search);
   });
   if ($('sort').value === 'score') filtered.sort((a,b) => b.score - a.score || b.date.localeCompare(a.date));
+  const active = [category,format,level,pay].filter(Boolean).length;
+  toggle.textContent = active ? 'Фильтры · ' + active : 'Фильтры';
+  $('mobile-category').value = category;
+  $('apply-filters').textContent = 'Показать результаты (' + filtered.length + ')';
   $('heading').textContent = favoritesOnly ? 'Избранное' : category || 'Все вакансии';
   $('result-count').textContent = 'Найдено ' + filtered.length.toLocaleString('ru');
   $('cats').innerHTML = ['', ...categories].map((name) =>
@@ -90,7 +120,7 @@ function openJob(id) {
   const detailSections = blocks.map(({title,text}) => `<section><h3>${esc(title)}</h3><p>${esc(text)}</p></section>`).join('');
   $('details').innerHTML = `<button class="close" type="button" aria-label="Закрыть" autofocus>×</button>
     <div class="muted">${esc(job.company)}</div>
-    <h2 id="job-title">${esc(job.title)}</h2><p class="salary">${esc(job.salary)}</p>
+    <h2 id="job-title">${esc(job.title)}</h2><p class="salary">${esc(salaryLabel(job))}</p>
     <div class="chips"><span class="chip">${esc(job.location)}</span><span class="chip">${esc(job.category)}</span></div>
     <section><h3>О вакансии</h3><p>${esc(job.description)}</p></section>
     ${requirements ? `<section><h3>Требования</h3><p>${esc(requirements)}</p></section>` : ''}
@@ -102,6 +132,7 @@ function openJob(id) {
     <details class="reviewbox"><summary>${job.reviewType === 'rule' ? 'Проверка полноты' : 'AI Review'} · ${esc(job.score)}/100</summary><p>${esc(job.review)}</p></details>`;
   const dialog = $('job-dialog');
   if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
   $('details').querySelector('.close').focus();
 }
 
@@ -113,6 +144,8 @@ function resetPage() {
 $('search').addEventListener('submit', (event) => {
   event.preventDefault();
   resetPage();
+  $('q').blur();
+  setFiltersOpen(false);
   $('heading').scrollIntoView({block:'start'});
 });
 $('q').addEventListener('input', resetPage);
@@ -167,7 +200,11 @@ try {
   jobs = await loadVacancies();
   categories = [...new Set(jobs.map((job) => job.category))].filter(Boolean).sort();
   for (const job of jobs) categoryCounts.set(job.category, (categoryCounts.get(job.category) ?? 0) + 1);
-  $('hero-count').textContent = `${jobs.length.toLocaleString('ru')} вакансий из отраслевых Telegram-каналов`;
+  $('mobile-category').add(new Option('Все категории', ''));
+  for (const name of categories) {
+    $('mobile-category').add(new Option(name + ' (' + categoryCounts.get(name) + ')', name));
+  }
+  updateCount();
   render();
   const requested = new URLSearchParams(location.search).get('job');
   if (requested) openJob(requested);
