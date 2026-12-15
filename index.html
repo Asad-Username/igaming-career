@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Вакансии iGaming — iGaming Career</title>
-  <link rel="stylesheet" href="./site.css?v=1">
-  <script type="module" src="./catalog.mjs?v=1"></script>
+  <link rel="stylesheet" href="./site.css?v=2">
+  <script type="module" src="./catalog.mjs?v=2"></script>
 </head>
 <body>
 <header class="site-head"><div class="top wrap">
@@ -21,20 +21,23 @@
   <h1 id="catalog-title">Работа в <span>iGaming</span></h1>
   <p id="hero-count">Каталог вакансий из отраслевых Telegram-каналов</p>
   <form class="search" id="search">
-    <input id="q" type="search" placeholder="Должность, компания или навык" aria-label="Поиск вакансий">
-    <button class="lime">Найти вакансии</button>
+    <input id="q" type="search" placeholder="Должность или навык" aria-label="Поиск вакансий">
+    <button class="lime">Найти<span> вакансии</span></button>
   </form>
 </div></section>
 <main class="wrap catalog">
   <div class="catalog-layout">
-    <aside class="panel filters" aria-label="Фильтры вакансий">
+    <button id="filter-toggle" type="button" aria-controls="filters" aria-expanded="false">Фильтры</button>
+    <aside id="filters" class="panel filters" aria-label="Фильтры вакансий">
       <h2>Категории</h2><div id="cats" class="categories"></div>
       <div class="filter-options">
+        <div class="mobile-category"><label for="mobile-category">Категория</label><select id="mobile-category"></select></div>
         <div><label for="format">Формат</label><select id="format"><option value="">Любой</option><option>Remote</option><option>Office</option><option>Hybrid</option><option>Cyprus</option><option>Africa &amp; Asia</option></select></div>
         <div><label for="level">Уровень</label><select id="level"><option value="">Любой</option><option>Junior</option><option>Middle</option><option>Senior</option><option>Lead</option><option>Head</option></select></div>
         <div><label for="pay">Зарплата</label><select id="pay"><option value="">Любая</option><option value="numeric">Указана сумма</option><option value="other">Без суммы</option></select></div>
       </div>
       <button id="reset" type="button">Сбросить фильтры</button>
+      <button class="primary" type="button" id="apply-filters">Показать вакансии</button>
     </aside>
     <section aria-labelledby="heading">
       <div class="bar"><h2 id="heading">Все вакансии</h2><div class="view-tools" aria-label="Отображение">
